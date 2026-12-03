@@ -1,25 +1,74 @@
 
-stage('Deploy') {
-  steps {
-    sh 'docker build -t todo .'
+pipeline {
+  agent any
 
-    sh 'docker run -d -p 8000:8000 --name todo_container1 todo'
-    sh 'docker run -d -p 8001:8000 --name todo_container2 todo'
+  stages {
+    stage('Code Checkout') {
+      steps {
+        checkout scm
 
-    sh 'docker ps'
+        echo 'Repository: django-todo-cicd'
+
+        sh 'git remote -v'
+        sh 'git branch --show-current'
+        sh 'ls -la'
+      }
+    }
+
+    stage('Build') {
+      agent {
+        docker {
+          image 'django:latest'
+        }
+      }
+
+      steps {
+        sh 'python3 manage.py'
+
+        echo 'Django server started. Proceeding to next stage...'
+      }
+    }
+
+    stage('Deploy') {
+      steps {
+        script {
+          sh 'docker build -t todo .'
+
+          sh 'docker run -d -p 8000:8000 --name todo_container1 todo'
+          sh 'docker run -d -p 8001:8000 --name todo_container2 todo'
+
+          sh 'docker ps'
+        }
+      }
+
+      post {
+        always {
+          echo 'Waiting for 2 minutes before cleanup...'
+          sleep 120
+
+          sh 'docker stop todo_container1 || true'
+          sh 'docker stop todo_container2 || true'
+
+          sh 'docker rm todo_container1 || true'
+          sh 'docker rm todo_container2 || true'
+
+          echo 'Both containers stopped and removed.'
+        }
+      }
+    }
   }
+
   post {
+    success {
+      echo 'Pipeline completed successfully!'
+    }
+
+    failure {
+      echo 'Pipeline failed! Check the console output.'
+    }
+
     always {
-      echo 'Waiting for 2 minutes before cleanup...'
-      sleep 120
-
-      sh 'docker stop todo_container1 || true'
-      sh 'docker stop todo_container2 || true'
-
-      sh 'docker rm todo_container1 || true'
-      sh 'docker rm todo_container2 || true'
-
-      echo 'Both containers stopped and removed.'
+      echo 'Pipeline execution has finished.'
     }
   }
 }
