@@ -33,20 +33,33 @@ pipeline {
       }
     }
 
-    // TASK 3: DEPLOY TWO CONTAINERS
+    // TASK 3: DEPLOY TWO DOCKER CONTAINERS
+    // TASK 5: DEPLOY ONLY ON DEVELOP BRANCH
     stage('Deploy') {
+
+      when {
+        expression {
+          env.GIT_BRANCH == 'origin/develop' ||
+          env.BRANCH_NAME == 'develop'
+        }
+      }
+
       steps {
         script {
           sh 'docker build -t todo .'
 
+          // Run first container on port 8000
           sh 'docker run -d -p 8000:8000 --name todo_container1 todo'
+
+          // Run second container on port 8001
           sh 'docker run -d -p 8001:8000 --name todo_container2 todo'
 
-          echo 'Checking running containers...'
+          // Verify running containers
           sh 'docker ps'
         }
       }
 
+      // CLEANUP: STOP AND REMOVE BOTH CONTAINERS
       post {
         always {
           echo 'Waiting for 2 minutes before cleanup...'
@@ -64,7 +77,7 @@ pipeline {
     }
   }
 
-  // TASK 2: PIPELINE POST ACTIONS
+  // TASK 2: PIPELINE-LEVEL POST ACTIONS
   post {
     success {
       echo 'Pipeline completed successfully!'
